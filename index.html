@@ -8,11 +8,15 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- html5-qrcode library for live camera scanning -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- JsBarcode for 1D Barcode Generation -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <!-- QRCodeJS for 2D QR Code Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -34,1119 +38,1615 @@
         }
     </script>
     <style>
-        /* Custom Scrollbar for tactical look */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0c121e;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #1e293b;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #334155;
-        }
+        /* Tactical Scrollbar */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #0c121e; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
 
-        /* Subtle background grid pattern */
+        /* Subtle tactical background grid */
         .bg-grid-pattern {
-            background-image: linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
-                              linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-image: linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
             background-size: 28px 28px;
         }
 
         /* Scanner viewport overrides */
-        #reader video {
-            border-radius: 0.5rem;
-            object-fit: cover;
-        }
-        #reader {
-            border: none !important;
-        }
+        #reader video { border-radius: 0.5rem; object-fit: cover; }
+        #reader { border: none !important; }
         #reader__dashboard_section_csr span,
-        #reader__dashboard_section_swaplink {
-            color: #94a3b8 !important;
-            font-size: 0.75rem !important;
+        #reader__dashboard_section_swaplink { color: #94a3b8 !important; font-size: 0.75rem !important; }
+
+        /* Draw pad cursor */
+        #draw-canvas { touch-action: none; cursor: crosshair; }
+
+        /* Tactile scan-flash feedback */
+        @keyframes scanFlashAnim {
+            0% { opacity: 0.85; }
+            100% { opacity: 0; }
+        }
+        .scan-flash-active {
+            animation: scanFlashAnim 0.35s ease-out forwards;
+        }
+
+        /* Print label styling */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: fixed;
+                left: 0; top: 0;
+                width: 100%;
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 24px;
+            }
         }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans min-h-screen bg-grid-pattern flex flex-col">
 
     <!-- Top Command Bar -->
-    <header class="sticky top-0 z-30 bg-slate-925/90 backdrop-blur-md border-b border-slate-800/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <!-- Brand / Portal Title -->
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
-                    </svg>
+    <header class="sticky top-0 z-30 bg-slate-925/95 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="h-16 flex items-center justify-between gap-4">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.18)]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-bold tracking-wider text-slate-100 uppercase leading-tight">
+                            RDIA <span class="text-cyan-400">Asset &amp; Kits</span> Registry
+                        </h1>
+                        <p class="text-[11px] font-mono text-slate-400 tracking-tight flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            CONTAINER → BOX → ITEM • LOCAL DB
+                        </p>
+                    </div>
                 </div>
-                <div>
-                    <h1 class="text-sm sm:text-base font-bold tracking-wider text-slate-100 uppercase leading-tight">
-                        RDIA <span class="text-cyan-400">Asset &amp; Barcode</span> Registry
-                    </h1>
-                    <p class="text-[11px] font-mono text-slate-400 tracking-tight flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        PORTAL ONLINE • LOCAL STORAGE DB
-                    </p>
+
+                <!-- Quick Data Controls -->
+                <div class="flex items-center gap-2">
+                    <button onclick="exportJSON()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono transition">
+                        Export JSON
+                    </button>
+                    <button onclick="exportCSV()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono transition">
+                        CSV
+                    </button>
+                    <label class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono transition cursor-pointer">
+                        Import
+                        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                    </label>
+                    <button onclick="switchTab('scanner')" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition shadow-[0_0_16px_rgba(6,182,212,0.25)]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        <span>Scan</span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Global Action Buttons -->
-            <div class="flex items-center gap-2">
-                <button onclick="openScannerModal()" class="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-[0_0_20px_rgba(6,182,212,0.25)]">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                    </svg>
-                    <span>Scan Code</span>
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1 overflow-x-auto pb-0 -mb-px no-scrollbar" id="main-tabs">
+                <button data-tab="dashboard" onclick="switchTab('dashboard')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 whitespace-nowrap transition">
+                    Dashboard / Kits Tree
                 </button>
-                <button onclick="openNewRecordForm()" class="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium text-xs sm:text-sm transition">
-                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                    </svg>
-                    <span class="hidden sm:inline">Register Asset</span>
+                <button data-tab="register" onclick="switchTab('register')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 whitespace-nowrap transition">
+                    Register New
                 </button>
-            </div>
+                <button data-tab="scanner" onclick="switchTab('scanner')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 whitespace-nowrap transition">
+                    Scanner
+                </button>
+                <button data-tab="lookup" onclick="switchTab('lookup')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 whitespace-nowrap transition">
+                    UIN Lookup
+                </button>
+                <button data-tab="studio" onclick="switchTab('studio')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 whitespace-nowrap transition">
+                    Barcode Studio
+                </button>
+            </nav>
         </div>
     </header>
 
-    <!-- Main Dashboard Container -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-        <!-- KPI / Telemetry Bar -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-                <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Total Assets</div>
-                <div class="mt-2 flex items-baseline justify-between">
-                    <span id="stat-total" class="text-2xl sm:text-3xl font-bold font-mono text-slate-100">0</span>
-                    <span class="text-[11px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">INDEXED</span>
+        <!-- ================================================ -->
+        <!-- TAB 1: DASHBOARD / KITS HIERARCHY TREE           -->
+        <!-- ================================================ -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+            <!-- Telemetry KPI Bar -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Containers</div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="stat-containers" class="text-2xl sm:text-3xl font-bold font-mono text-cyan-400">0</span>
+                        <span class="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">LEVEL 1</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Boxes</div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="stat-boxes" class="text-2xl sm:text-3xl font-bold font-mono text-amber-400">0</span>
+                        <span class="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">LEVEL 2</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Items</div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="stat-items" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">0</span>
+                        <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">LEVEL 3</span>
+                    </div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Custom Tags</div>
+                    <div class="mt-2 flex items-baseline justify-between">
+                        <span id="stat-tags" class="text-2xl sm:text-3xl font-bold font-mono text-indigo-400">0</span>
+                        <span class="text-[10px] font-mono text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">DRAWN</span>
+                    </div>
                 </div>
             </div>
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-                <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Active Status</div>
-                <div class="mt-2 flex items-baseline justify-between">
-                    <span id="stat-active" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">0</span>
-                    <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">DEPLOYED</span>
-                </div>
-            </div>
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-                <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Restricted / Reg.</div>
-                <div class="mt-2 flex items-baseline justify-between">
-                    <span id="stat-restricted" class="text-2xl sm:text-3xl font-bold font-mono text-amber-400">0</span>
-                    <span class="text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">CONTROLLED</span>
-                </div>
-            </div>
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
-                <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Branches Tracked</div>
-                <div class="mt-2 flex items-baseline justify-between">
-                    <span id="stat-branches" class="text-2xl sm:text-3xl font-bold font-mono text-indigo-400">0</span>
-                    <span class="text-[11px] font-mono text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">ACTIVE</span>
-                </div>
-            </div>
-        </section>
 
-        <!-- Control Toolbar: Search, Filters, Export/Import -->
-        <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-4">
-            <div class="flex flex-col lg:flex-row gap-3">
-                <!-- Search Input -->
+            <!-- Search & Actions Toolbar -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
                 <div class="relative flex-1">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                    </svg>
-                    <input type="text" id="search-input" oninput="renderRegistry()" placeholder="Search by UIN, Barcode, Item Name, Project ID, or Owner..."
-                        class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700/80 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 font-sans">
-                </div>
-
-                <!-- Filters -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <select id="filter-branch" onchange="renderRegistry()" class="bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
-                        <option value="">ALL BRANCHES</option>
-                        <option value="RES">RES (Research)</option>
-                        <option value="INT">INT (Intelligence)</option>
-                        <option value="OPS">OPS (Operations)</option>
-                        <option value="LAB">LAB (Laboratory)</option>
-                        <option value="LOG">LOG (Logistics)</option>
-                        <option value="SEC">SEC (Security)</option>
-                    </select>
-
-                    <select id="filter-legal" onchange="renderRegistry()" class="bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
-                        <option value="">All Legal Classes</option>
-                        <option value="Unclassified">Unclassified</option>
-                        <option value="Internal">Internal</option>
-                        <option value="Restricted">Restricted</option>
-                        <option value="Regulated">Regulated</option>
-                        <option value="Hazardous">Hazardous</option>
-                        <option value="Class A">Class A</option>
-                        <option value="Class B">Class B</option>
-                        <option value="Class C">Class C</option>
-                    </select>
-
-                    <select id="filter-status" onchange="renderRegistry()" class="col-span-2 sm:col-span-1 bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
-                        <option value="">All Statuses</option>
-                        <option value="Active">Active</option>
-                        <option value="In Transit">In Transit</option>
-                        <option value="Stored">Stored</option>
-                        <option value="Decommissioned">Decommissioned</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Secondary Actions Bar -->
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80 text-xs">
-                <div class="text-slate-400 font-mono">
-                    Showing <span id="showing-count" class="text-cyan-400 font-semibold">0</span> records
-                    <button onclick="resetFilters()" id="reset-filters-btn" class="hidden ml-3 text-slate-300 hover:text-cyan-400 underline">Clear filters</button>
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input type="text" id="tree-search" oninput="renderKitsTree()" placeholder="Filter tree by Container #, Box #, Item #/Name, UIN, or Project ID..."
+                        class="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-700/80 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500">
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="exportJSON()" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-mono transition">
-                        Export JSON
-                    </button>
-                    <button onclick="exportCSV()" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-mono transition">
-                        Export CSV
-                    </button>
-                    <label class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-mono transition cursor-pointer">
-                        Import JSON
-                        <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
-                    </label>
-                    <button onclick="confirmClearOrReset()" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-700/60 text-slate-400 hover:text-rose-300 font-mono transition">
-                        Reset Samples
-                    </button>
+                    <button onclick="expandAllTree(true)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition">Expand All</button>
+                    <button onclick="expandAllTree(false)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition">Collapse</button>
+                    <button onclick="openRegisterPreset('Container')" class="px-3 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono text-cyan-300 transition">+ Container</button>
+                    <button onclick="resetSamples()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-rose-950/60 border border-slate-700 text-xs font-mono text-slate-400 hover:text-rose-300 transition">Reset Demo</button>
                 </div>
             </div>
-        </section>
 
-        <!-- Registry Table / Cards Container -->
-        <section id="registry-container" class="space-y-3">
-            <!-- Populated dynamically via JS -->
-        </section>
-
-    </main>
-
-    <!-- Footer -->
-    <footer class="border-t border-slate-800/80 bg-slate-925/50 py-4 mt-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 font-mono">
-            <span>RDIA // Asset &amp; Barcode Registry Portal</span>
-            <span>Client-side Encrypted Persistence • No External Backend Required</span>
-        </div>
-    </footer>
-
-    <!-- ========================================== -->
-    <!-- MODAL 1: LIVE BARCODE / QR SCANNER         -->
-    <!-- ========================================== -->
-    <div id="scanner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-                    <h2 class="text-sm font-bold font-mono uppercase tracking-wider text-slate-100">Optical Barcode / QR Scanner</h2>
-                </div>
-                <button onclick="closeScannerModal()" class="text-slate-400 hover:text-slate-100 p-1 rounded-lg hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-
-            <div class="p-5 space-y-4">
-                <!-- Camera Controls -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <select id="camera-select" class="flex-1 min-w-[160px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
-                        <option value="">Detecting cameras...</option>
-                    </select>
-                    <button id="btn-start-cam" onclick="startCamera()" class="px-3.5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition">
-                        Start Camera
-                    </button>
-                    <button id="btn-stop-cam" onclick="stopCamera()" class="hidden px-3.5 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">
-                        Stop
-                    </button>
-                </div>
-
-                <!-- Live Video Feed Container -->
-                <div class="relative bg-slate-950 border border-slate-800 rounded-xl overflow-hidden min-h-[240px] flex items-center justify-center">
-                    <div id="reader" class="w-full"></div>
-                    <div id="scanner-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-500">
-                        <svg class="w-10 h-10 mb-2 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
-                        </svg>
-                        <p class="text-xs font-mono">Camera idle. Click <strong class="text-slate-300">Start Camera</strong> to scan 1D barcodes or QR codes.</p>
-                    </div>
-                </div>
-
-                <!-- Status / Error Message -->
-                <div id="scanner-status" class="hidden text-xs font-mono p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
-
-                <!-- Fallback: Manual Entry / Simulate Scan -->
-                <div class="pt-3 border-t border-slate-800 space-y-2">
-                    <label class="block text-[11px] font-mono uppercase tracking-wider text-slate-400">Manual Entry / Simulate Scan</label>
-                    <form onsubmit="handleManualScan(event)" class="flex gap-2">
-                        <input type="text" id="manual-barcode-input" placeholder="e.g. 8901234567890 or RDIA-QR-772" required
-                            class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
-                        <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold transition">
-                            Lookup / Register
-                        </button>
-                    </form>
-                    <div class="flex flex-wrap gap-1.5 pt-1">
-                        <span class="text-[11px] text-slate-500">Quick test:</span>
-                        <button type="button" onclick="simulateCode('RDIA-99401288')" class="text-[11px] font-mono text-cyan-400 hover:underline">Existing Record</button>
-                        <span class="text-slate-600">•</span>
-                        <button type="button" onclick="simulateCode('BC-' + Math.floor(10000000 + Math.random()*90000000))" class="text-[11px] font-mono text-emerald-400 hover:underline">Random New Barcode</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL 2: STRUCTURED REGISTRATION FORM      -->
-    <!-- ========================================== -->
-    <div id="form-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl my-auto overflow-hidden shadow-2xl">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-925">
-                <div>
-                    <h2 id="form-modal-title" class="text-sm sm:text-base font-bold font-mono uppercase tracking-wider text-slate-100">Register New Asset</h2>
-                    <p class="text-[11px] text-slate-400 font-mono">Portal Schema: [Branch]-[Type]-[Serial Number]</p>
-                </div>
-                <button onclick="closeFormModal()" class="text-slate-400 hover:text-slate-100 p-1 rounded-lg hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-
-            <form id="asset-form" onsubmit="saveAssetRecord(event)" class="p-5 space-y-5 max-h-[78vh] overflow-y-auto">
-                <input type="hidden" id="edit-record-id">
-
-                <!-- Row 1: UIN & Raw Barcode -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Auto-Generated UIN</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="field-uin" required readonly
-                                class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-sm font-mono font-bold text-cyan-400 focus:outline-none">
-                            <button type="button" onclick="regenerateUIN()" title="Regenerate UIN"
-                                class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-mono transition">
-                                ↻
-                            </button>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Scanned Barcode / Raw Code *</label>
-                        <input type="text" id="field-barcode" required placeholder="Scan or enter code"
-                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
-                    </div>
-                </div>
-
-                <!-- Row 2: Item Name & Project Name -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Item Name *</label>
-                        <input type="text" id="field-name" required placeholder="e.g. Cryo-Core Field Case Mk.II"
-                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Project Name *</label>
-                        <input type="text" id="field-project-name" required placeholder="e.g. Project Aegis Telemetry"
-                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                    </div>
-                </div>
-
-                <!-- Row 3: Portal Project ID Builder -->
-                <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="text-xs font-mono uppercase text-cyan-400 font-semibold">Project ID Builder</label>
-                        <div class="text-xs font-mono text-slate-400">
-                            Preview: <span id="project-id-preview" class="text-emerald-400 font-bold tracking-wider">RES-EQP-0001</span>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Branch</label>
-                            <select id="field-branch" onchange="updateProjectIdPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
-                                <option value="RES">RES</option>
-                                <option value="INT">INT</option>
-                                <option value="OPS">OPS</option>
-                                <option value="LAB">LAB</option>
-                                <option value="LOG">LOG</option>
-                                <option value="SEC">SEC</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Type</label>
-                            <select id="field-type" onchange="updateProjectIdPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
-                                <option value="PRJ">PRJ</option>
-                                <option value="EQP">EQP</option>
-                                <option value="AST">AST</option>
-                                <option value="KIT">KIT</option>
-                                <option value="DOC">DOC</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Serial No.</label>
-                            <input type="text" id="field-serial" required value="0042" oninput="updateProjectIdPreview()" placeholder="0042"
-                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Row 4: Legal Class & Status -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Legal Class *</label>
-                        <select id="field-legal" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                            <option value="Unclassified">Unclassified</option>
-                            <option value="Internal">Internal</option>
-                            <option value="Restricted">Restricted</option>
-                            <option value="Regulated">Regulated</option>
-                            <option value="Hazardous">Hazardous</option>
-                            <option value="Class A">Class A</option>
-                            <option value="Class B">Class B</option>
-                            <option value="Class C">Class C</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Asset Status *</label>
-                        <select id="field-status" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                            <option value="Active">Active</option>
-                            <option value="In Transit">In Transit</option>
-                            <option value="Stored">Stored</option>
-                            <option value="Decommissioned">Decommissioned</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Row 5: Owner Name & Designation -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Owner Name *</label>
-                        <input type="text" id="field-owner" required placeholder="e.g. Dr. Arjun Mehta"
-                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Owner Designation *</label>
-                        <input list="designation-presets" id="field-designation" required placeholder="Select or type custom..."
-                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                        <datalist id="designation-presets">
-                            <option value="Senior Director of Global Research">
-                            <option value="Co-ordinator (C)">
-                            <option value="Lead Systems Engineer">
-                            <option value="Field Operations Specialist">
-                            <option value="Logistics Officer">
-                            <option value="Principal Investigator">
-                        </datalist>
-                    </div>
-                </div>
-
-                <!-- Row 6: Contents / Manifest -->
-                <div>
-                    <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Contents / Manifest</label>
-                    <textarea id="field-contents" rows="3" placeholder="List components, tools, serials, or documents inside..."
-                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"></textarea>
-                </div>
-
-                <!-- Row 7: Notes -->
-                <div>
-                    <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Operational Notes</label>
-                    <input type="text" id="field-notes" placeholder="Location, calibration dates, handling warnings..."
-                        class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
-                </div>
-
-                <!-- Actions -->
-                <div class="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
-                    <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">
-                        Cancel
-                    </button>
-                    <button type="submit" class="px-5 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition shadow-[0_0_15px_rgba(6,182,212,0.2)]">
-                        Save Record
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ========================================== -->
-    <!-- MODAL 3: VIEW FULL RECORD DETAILS          -->
-    <!-- ========================================== -->
-    <div id="view-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-925">
-                <div class="flex items-center gap-2">
-                    <span id="view-uin-badge" class="font-mono text-xs font-bold text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 px-2.5 py-1 rounded">UIN-2026-XXXX</span>
-                </div>
-                <button onclick="closeViewModal()" class="text-slate-400 hover:text-slate-100 p-1 rounded-lg hover:bg-slate-800">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            <div id="view-modal-body" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+            <!-- Hierarchy Tree Container -->
+            <div id="kits-tree-container" class="space-y-4">
                 <!-- Populated dynamically -->
             </div>
-            <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-925 flex items-center justify-between">
-                <button id="view-delete-btn" class="text-xs font-mono text-rose-400 hover:text-rose-300 px-3 py-1.5 rounded hover:bg-rose-500/10 transition">
-                    Delete Record
-                </button>
-                <div class="flex gap-2">
-                    <button id="view-edit-btn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold transition">
-                        Edit Record
-                    </button>
-                    <button onclick="closeViewModal()" class="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition">
-                        Done
-                    </button>
+        </section>
+
+        <!-- ================================================ -->
+        <!-- TAB 2: REGISTER NEW (CONTAINER / BOX / ITEM)     -->
+        <!-- ================================================ -->
+        <section id="tab-register" class="tab-panel hidden max-w-3xl mx-auto">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <div class="px-6 py-4 bg-slate-925 border-b border-slate-800 flex items-center justify-between">
+                    <div>
+                        <h2 id="form-heading" class="text-base font-bold font-mono uppercase tracking-wider text-slate-100">Register New Node</h2>
+                        <p class="text-xs text-slate-400 font-mono">Assign Container → Box → Item hierarchy &amp; portal metadata</p>
+                    </div>
+                    <button type="button" onclick="resetRegisterForm()" class="text-xs font-mono text-slate-400 hover:text-cyan-400 px-2.5 py-1 rounded bg-slate-800 border border-slate-700">Clear Form</button>
+                </div>
+
+                <form id="node-form" onsubmit="saveNodeRecord(event)" class="p-6 space-y-5">
+                    <input type="hidden" id="edit-node-id">
+
+                    <!-- Node Type Selector -->
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-2">Node Type *</label>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <button type="button" data-type-btn="Container" onclick="setFormNodeType('Container')" class="type-btn py-2.5 rounded-xl border text-xs sm:text-sm font-mono font-semibold transition">
+                                📦 Container
+                            </button>
+                            <button type="button" data-type-btn="Box" onclick="setFormNodeType('Box')" class="type-btn py-2.5 rounded-xl border text-xs sm:text-sm font-mono font-semibold transition">
+                                🧰 Box
+                            </button>
+                            <button type="button" data-type-btn="Item" onclick="setFormNodeType('Item')" class="type-btn py-2.5 rounded-xl border text-xs sm:text-sm font-mono font-semibold transition">
+                                🔧 Item
+                            </button>
+                        </div>
+                        <input type="hidden" id="field-node-type" value="Item">
+                    </div>
+
+                    <!-- UIN & Raw Barcode -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Auto-Generated UIN</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="field-uin" readonly required
+                                    class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-sm font-mono font-bold text-cyan-400">
+                                <button type="button" onclick="document.getElementById('field-uin').value = generateUIN()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200" title="Regenerate UIN">↻</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Number / Label # *</label>
+                            <input type="text" id="field-number" required placeholder="e.g. 01 or 101"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                        </div>
+                    </div>
+
+                    <!-- Parent Assignment (Visible for Box and Item) -->
+                    <div id="parent-select-row" class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-cyan-400 mb-1.5">Parent Container</label>
+                            <select id="field-parent-container" onchange="populateBoxDropdown()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                                <option value="">-- Unassigned --</option>
+                            </select>
+                        </div>
+                        <div id="parent-box-wrapper">
+                            <label class="block text-xs font-mono uppercase text-amber-400 mb-1.5">Parent Box</label>
+                            <select id="field-parent-box" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                                <option value="">-- Unassigned --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Name & Custom Barcode String -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label id="field-name-label" class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Item Name *</label>
+                            <input type="text" id="field-name" required placeholder="e.g. HC-SR04 Ultrasonic Sensor"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">External Barcode / Scan Code</label>
+                            <input type="text" id="field-barcode" placeholder="Optional (defaults to UIN)"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                        </div>
+                    </div>
+
+                    <!-- Item-Specific Metadata -->
+                    <div id="item-meta-section" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Project Name</label>
+                                <input type="text" id="field-project" placeholder="e.g. Autonomous Rover Mk.II"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Legal Class</label>
+                                <select id="field-legal" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
+                                    <option value="Unclassified">Unclassified</option>
+                                    <option value="Internal">Internal</option>
+                                    <option value="Restricted">Restricted</option>
+                                    <option value="Regulated">Regulated</option>
+                                    <option value="Hazardous">Hazardous</option>
+                                    <option value="Class A">Class A</option>
+                                    <option value="Class B">Class B</option>
+                                    <option value="Class C">Class C</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Portal Project ID Builder -->
+                        <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-mono uppercase text-cyan-400 font-semibold">Project ID Builder</span>
+                                <span id="pid-preview" class="text-xs font-mono font-bold text-emerald-400">R-Project-001</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <select id="field-branch" onchange="updatePidPreview()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100">
+                                    <option value="R" selected>R — Research</option>
+                                    <option value="D">D — Development</option>
+                                    <option value="I">I — Intelligence</option>
+                                    <option value="L">L — Logistics</option>
+                                    <option value="C">C — Cultural Committee</option>
+                                    <option value="W">W — Welfare</option>
+                                </select>
+                                <select id="field-ptype" onchange="updatePidPreview()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100">
+                                    <option value="Project" selected>Project</option>
+                                    <option value="Campaign">Campaign</option>
+                                    <option value="Ops">Ops</option>
+                                </select>
+                                <input type="text" id="field-serial" value="001" oninput="updatePidPreview()" placeholder="001"
+                                    class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-mono text-slate-100">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Owner Name</label>
+                                <input type="text" id="field-owner" placeholder="e.g. Dr. Vikram Rao"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Owner Designation</label>
+                                <input type="text" id="field-designation" placeholder="e.g. Lead Systems Engineer"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+
+                        <!-- Photo Upload (Resized Base64) -->
+                        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                            <div id="photo-preview-box" class="w-24 h-24 rounded-lg bg-slate-900 border border-dashed border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                                <span class="text-[10px] font-mono text-slate-500 text-center px-2">No Photo</span>
+                            </div>
+                            <div class="space-y-2 flex-1">
+                                <label class="block text-xs font-mono uppercase text-slate-300">Item Photo (Optional)</label>
+                                <p class="text-[11px] text-slate-500">Upload an image or capture via camera. Automatically compressed for fast local storage.</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-mono text-slate-200 cursor-pointer transition">
+                                        Upload / Camera
+                                        <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden">
+                                    </label>
+                                    <button type="button" onclick="clearPhoto()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 border border-slate-700 text-xs font-mono text-rose-400 transition">Remove</button>
+                                </div>
+                                <input type="hidden" id="field-photo">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contents / Notes -->
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">Contents / Notes</label>
+                        <textarea id="field-notes" rows="3" placeholder="List contents, specs, calibration dates, or handling notes..."
+                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"></textarea>
+                    </div>
+
+                    <!-- Submit -->
+                    <div class="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+                        <button type="button" onclick="switchTab('dashboard')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Cancel</button>
+                        <button type="submit" class="px-6 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition shadow-[0_0_16px_rgba(6,182,212,0.25)]">Save Node</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ================================================ -->
+        <!-- TAB 3: LIVE CAMERA SCANNER                       -->
+        <!-- ================================================ -->
+        <section id="tab-scanner" class="tab-panel hidden max-w-2xl mx-auto">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <div class="px-6 py-4 bg-slate-925 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <h2 class="text-sm sm:text-base font-bold font-mono uppercase tracking-wider text-slate-100">Optical Barcode &amp; QR Scanner</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="btn-mute-beep" onclick="toggleScanBeep()" title="Toggle Scanner Beep"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-cyan-300 transition">
+                            <span id="beep-icon">🔊</span>
+                            <span id="beep-label">BEEP ON</span>
+                        </button>
+                        <span class="text-[11px] font-mono text-slate-400 hidden sm:inline">Container / Box / Item</span>
+                    </div>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="camera-select" class="flex-1 min-w-[180px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                            <option value="">Click Start to detect camera...</option>
+                        </select>
+                        <button id="btn-start-cam" onclick="startCamera()" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition">Start Camera</button>
+                        <button id="btn-stop-cam" onclick="stopCamera()" class="hidden px-4 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">Stop</button>
+                    </div>
+
+                    <div class="relative bg-slate-950 border border-slate-800 rounded-xl overflow-hidden min-h-[260px] flex items-center justify-center">
+                        <div id="reader" class="w-full"></div>
+                        <div id="scan-flash-overlay" class="pointer-events-none absolute inset-0 bg-emerald-400/35 opacity-0 z-10"></div>
+                        <div id="scanner-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-500">
+                            <svg class="w-12 h-12 mb-3 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                            <p class="text-xs font-mono">Camera idle. Press <strong class="text-slate-300">Start Camera</strong> to scan any QR or 1D barcode.</p>
+                        </div>
+                    </div>
+
+                    <div id="scanner-status" class="hidden text-xs font-mono p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300"></div>
+
+                    <!-- Manual Fallback / Simulate Scan -->
+                    <div class="pt-4 border-t border-slate-800 space-y-2.5">
+                        <label class="block text-[11px] font-mono uppercase text-slate-400">Manual Entry / Simulate Scan</label>
+                        <form onsubmit="handleManualScan(event)" class="flex gap-2">
+                            <input type="text" id="manual-scan-input" required placeholder="e.g. UIN-RDIA-0001, C#01, or B#02"
+                                class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-100 transition">Resolve</button>
+                        </form>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                            <span class="text-slate-500">Quick test:</span>
+                            <button type="button" onclick="resolveScannedCode('UIN-RDIA-0001')" class="text-cyan-400 hover:underline">Container #01</button>
+                            <span class="text-slate-600">•</span>
+                            <button type="button" onclick="resolveScannedCode('UIN-RDIA-0002')" class="text-amber-400 hover:underline">Box #01</button>
+                            <span class="text-slate-600">•</span>
+                            <button type="button" onclick="resolveScannedCode('UIN-RDIA-0004')" class="text-emerald-400 hover:underline">Item #101</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+        <!-- ================================================ -->
+        <!-- TAB 4: UIN & PHOTO LOOKUP TOOL                   -->
+        <!-- ================================================ -->
+        <section id="tab-lookup" class="tab-panel hidden max-w-4xl mx-auto space-y-5">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <div>
+                    <h2 class="text-base font-bold font-mono uppercase tracking-wider text-slate-100">UIN &amp; Photo Lookup</h2>
+                    <p class="text-xs text-slate-400">Search by UIN, Container #, Box #, Item #, Name, or Project ID</p>
+                </div>
+                <form onsubmit="performLookup(event)" class="flex gap-2">
+                    <input type="text" id="lookup-input" oninput="performLookupLive()" placeholder="Enter UIN-RDIA-0004, 101, HC-SR04, C#01..."
+                        class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                    <button type="submit" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition">Lookup</button>
+                </form>
+                <div class="flex flex-wrap gap-2 text-[11px] font-mono">
+                    <span class="text-slate-500">Quick picks:</span>
+                    <button type="button" onclick="setLookup('UIN-RDIA-0004')" class="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 hover:bg-slate-700">UIN-RDIA-0004 (Ultrasonic)</button>
+                    <button type="button" onclick="setLookup('UIN-RDIA-0005')" class="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 hover:bg-slate-700">UIN-RDIA-0005 (Arduino)</button>
+                    <button type="button" onclick="setLookup('UIN-RDIA-0001')" class="px-2 py-0.5 rounded bg-slate-800 text-cyan-400 hover:bg-slate-700">UIN-RDIA-0001 (Container #01)</button>
+                </div>
+            </div>
 
-    <!-- ========================================== -->
-    <!-- APPLICATION LOGIC                          -->
-    <!-- ========================================== -->
+            <div id="lookup-results" class="space-y-4">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+        <!-- ================================================ -->
+        <!-- TAB 5: BARCODE STUDIO (GENERATOR + DRAW PAD)     -->
+        <!-- ================================================ -->
+        <section id="tab-studio" class="tab-panel hidden space-y-6">
+            <!-- Target Node Selector -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-end gap-4">
+                <div class="flex-1">
+                    <label class="block text-xs font-mono uppercase text-cyan-400 mb-1.5">Select Container / Box / Item</label>
+                    <select id="studio-node-select" onchange="loadStudioNode()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500">
+                    </select>
+                </div>
+                <button onclick="printStudioLabel()" class="px-5 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition inline-flex items-center justify-center gap-2 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    Print Label
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Left: Auto-Generated Barcode & QR Label -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold font-mono uppercase tracking-wider text-slate-100">Generated Scannable Label</h3>
+                        <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">READY TO PRINT</span>
+                    </div>
+
+                    <!-- Printable Area -->
+                    <div id="print-area" class="bg-white text-slate-900 rounded-xl p-5 space-y-3 border border-slate-300 shadow-inner">
+                        <div class="flex items-center justify-between border-b border-slate-300 pb-2">
+                            <div>
+                                <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500">RDIA ASSET REGISTRY</div>
+                                <div id="label-hierarchy" class="text-xs font-mono font-bold text-slate-900 mt-0.5">C#01 &gt; B#01 &gt; I#101</div>
+                            </div>
+                            <div id="label-uin" class="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-1 rounded">UIN-RDIA-0004</div>
+                        </div>
+
+                        <div id="label-name" class="text-sm font-bold text-slate-900">HC-SR04 Ultrasonic Sensor</div>
+
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+                            <div class="flex-1 flex flex-col items-center">
+                                <svg id="label-barcode-svg" class="max-w-full"></svg>
+                            </div>
+                            <div id="label-qr-box" class="p-1.5 bg-white border border-slate-300 rounded shrink-0"></div>
+                        </div>
+
+                        <!-- Shows saved custom drawn barcode if attached -->
+                        <div id="label-custom-tag-wrap" class="hidden pt-2 border-t border-dashed border-slate-300 text-center">
+                            <div class="text-[9px] font-mono uppercase text-slate-500 mb-1">Custom Drawn Tag</div>
+                            <img id="label-custom-tag-img" class="mx-auto max-h-14 border border-slate-300 rounded">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Interactive Custom Barcode Draw Pad -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold font-mono uppercase tracking-wider text-slate-100">Custom Barcode Draw Pad</h3>
+                            <p class="text-[11px] text-slate-400">Draw custom stripes, glyphs, or visual tags with mouse/touch</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="mode-stripe-btn" onclick="setDrawMode('stripe')" class="px-2.5 py-1 rounded text-[11px] font-mono border transition">Stripe Helper</button>
+                            <button type="button" id="mode-free-btn" onclick="setDrawMode('free')" class="px-2.5 py-1 rounded text-[11px] font-mono border transition">Freehand</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl overflow-hidden border-2 border-slate-700">
+                        <canvas id="draw-canvas" width="480" height="170" class="w-full h-[170px] block"></canvas>
+                    </div>
+
+                    <!-- Brush Controls -->
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 text-xs font-mono text-slate-300">
+                            <label class="flex items-center gap-2">
+                                Width:
+                                <input type="range" id="brush-width" min="2" max="18" value="6" class="w-20 accent-cyan-500">
+                            </label>
+                            <label class="flex items-center gap-1.5">
+                                Ink:
+                                <input type="color" id="brush-color" value="#0f172a" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="undoCanvas()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition">Undo</button>
+                            <button type="button" onclick="clearCanvas()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-rose-400 transition">Clear</button>
+                            <button type="button" onclick="saveCustomBarcode()" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs font-mono transition">Save to Node</button>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono text-slate-400">
+                        <span>Saved tag preview:</span>
+                        <span id="studio-saved-status" class="text-slate-500">None attached</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ================================================ -->
+    <!-- APPLICATION LOGIC                                -->
+    <!-- ================================================ -->
     <script>
-        const STORAGE_KEY = 'rdia_asset_registry_v1';
-        let assets = [];
+        const STORAGE_KEY = 'rdia_kits_registry_v3';
+        let nodes = [];
+        let expandedIds = new Set(['c-01', 'b-01', 'b-02']);
         let html5QrcodeInstance = null;
         let isScanning = false;
+        let scanBeepEnabled = localStorage.getItem('rdia_scan_beep') !== 'false';
+        let audioCtx = null;
 
-        // Sample records loaded on first run
-        const SAMPLE_RECORDS = [
+        // Draw pad state
+        let drawMode = 'stripe';
+        let isDrawing = false;
+        let drawHistory = [];
+        let canvasCtx = null;
+
+        // Realistic Sample Hierarchy Data
+        const SAMPLE_NODES = [
             {
-                id: 'rec-1001',
-                uin: 'UIN-2026-A8F2',
-                barcode: 'RDIA-99401288',
-                name: 'Spectra-Link Telemetry Case',
-                projectName: 'Project Horizon Relay',
-                branch: 'OPS',
-                type: 'KIT',
-                serial: '0042',
-                projectId: 'OPS-KIT-0042',
-                legalClass: 'Restricted',
+                id: 'c-01',
+                type: 'Container',
+                uin: 'UIN-RDIA-0001',
+                number: '01',
+                name: 'Electronics Field Kit',
+                parentId: null,
+                barcode: 'C-01',
+                project: 'Autonomous Rover Mk.II',
+                legalClass: 'Internal',
+                projectId: 'R-Project-001',
+                branch: 'R', ptype: 'Project', serial: '001',
                 owner: 'Dr. Vikram Rao',
                 designation: 'Senior Director of Global Research',
-                contents: '• 1x Spectra-Link RF Transceiver\n• 2x LiFePO4 Field Battery Packs\n• 1x Shielded Coax Harness (5m)\n• 1x Calibration Certificate',
-                notes: 'Stored in Bay 4 locker. Battery check due Q1 2027.',
-                status: 'Active',
-                updatedAt: '2026-12-20T14:30:00Z'
+                notes: 'Hard-shell waterproof Pelican case containing electronics boxes.',
+                photo: '',
+                customBarcode: ''
             },
             {
-                id: 'rec-1002',
-                uin: 'UIN-2026-C4D9',
-                barcode: '8901234567012',
-                name: 'Cryo-Sample Transport Canister',
-                projectName: 'BioSynth Cold-Chain',
-                branch: 'LAB',
-                type: 'EQP',
-                serial: '0118',
-                projectId: 'LAB-EQP-0118',
-                legalClass: 'Hazardous',
+                id: 'b-01',
+                type: 'Box',
+                uin: 'UIN-RDIA-0002',
+                number: '01',
+                name: 'Sensors Module Box',
+                parentId: 'c-01',
+                barcode: 'C01-B01',
+                project: 'Autonomous Rover Mk.II',
+                legalClass: 'Internal',
+                projectId: 'R-Project-002',
+                branch: 'R', ptype: 'Project', serial: '002',
                 owner: 'Elena Rostova',
                 designation: 'Co-ordinator (C)',
-                contents: '• 1x Vacuum Insulated Dewar (4L)\n• 6x Sealed Vial Racks\n• 1x Digital Thermal Logger',
-                notes: 'Handle upright. Requires Class-2 containment clearance.',
-                status: 'In Transit',
-                updatedAt: '2026-12-24T09:15:00Z'
+                notes: 'ESD-safe foam compartment for microcontrollers and ultrasonic sensors.',
+                photo: '',
+                customBarcode: ''
             },
             {
-                id: 'rec-1003',
-                uin: 'UIN-2026-K7M1',
-                barcode: 'RDIA-INT-0039',
-                name: 'Encrypted Archive Ledger Vol. IV',
-                projectName: 'Legacy Compliance Audit',
-                branch: 'INT',
-                type: 'DOC',
-                serial: '0007',
-                projectId: 'INT-DOC-0007',
+                id: 'b-02',
+                type: 'Box',
+                uin: 'UIN-RDIA-0003',
+                number: '02',
+                name: 'Motors & Drivers',
+                parentId: 'c-01',
+                barcode: 'C01-B02',
+                project: 'Autonomous Rover Mk.II',
                 legalClass: 'Internal',
+                projectId: 'D-Project-003',
+                branch: 'D', ptype: 'Project', serial: '003',
                 owner: 'Marcus Vance',
                 designation: 'Lead Systems Engineer',
-                contents: '• 1x Hardened NVMe Backup Drive\n• 1x Tamper-Evident Key Envelope\n• 1x Physical Manifest Binder',
-                notes: 'Vault shelf B-12. Audit completed.',
-                status: 'Stored',
-                updatedAt: '2026-12-12T18:45:00Z'
+                notes: 'DC gear motors, L298N drivers, and power wiring harnesses.',
+                photo: '',
+                customBarcode: ''
+            },
+            {
+                id: 'i-101',
+                type: 'Item',
+                uin: 'UIN-RDIA-0004',
+                number: '101',
+                name: 'HC-SR04 Ultrasonic Sensor',
+                parentId: 'b-01',
+                barcode: '890100101',
+                project: 'Autonomous Rover Mk.II',
+                legalClass: 'Unclassified',
+                projectId: 'R-Project-001',
+                branch: 'R', ptype: 'Project', serial: '001',
+                owner: 'Elena Rostova',
+                designation: 'Co-ordinator (C)',
+                notes: 'Range: 2cm - 400cm, 5V DC. Tested and calibrated Q4 2026.',
+                photo: '',
+                customBarcode: ''
+            },
+            {
+                id: 'i-102',
+                type: 'Item',
+                uin: 'UIN-RDIA-0005',
+                number: '102',
+                name: 'Arduino Uno R3 Dev Board',
+                parentId: 'b-01',
+                barcode: '890100102',
+                project: 'Field Welfare Relay',
+                legalClass: 'Unclassified',
+                projectId: 'W-Campaign-004',
+                branch: 'W', ptype: 'Campaign', serial: '004',
+                owner: 'Elena Rostova',
+                designation: 'Co-ordinator (C)',
+                notes: 'ATmega328P controller with USB-B programming cable.',
+                photo: '',
+                customBarcode: ''
+            },
+            {
+                id: 'i-201',
+                type: 'Item',
+                uin: 'UIN-RDIA-0006',
+                number: '201',
+                name: 'L298N Dual H-Bridge Driver',
+                parentId: 'b-02',
+                barcode: '890100201',
+                project: 'Perimeter Recon Ops',
+                legalClass: 'Restricted',
+                projectId: 'I-Ops-012',
+                branch: 'I', ptype: 'Ops', serial: '012',
+                owner: 'Marcus Vance',
+                designation: 'Lead Systems Engineer',
+                notes: 'Max 2A per channel. Heatsink attached.',
+                photo: '',
+                customBarcode: ''
             }
         ];
 
         // Initialization
         window.addEventListener('DOMContentLoaded', () => {
-            loadAssets();
-            renderRegistry();
+            loadNodes();
+            syncBeepToggleUI();
+            initDrawCanvas();
+            switchTab('dashboard');
+            renderKitsTree();
+            populateStudioDropdown();
         });
 
-        function loadAssets() {
+        function loadNodes() {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (!raw) {
-                assets = [...SAMPLE_RECORDS];
-                saveAssets();
+                nodes = JSON.parse(JSON.stringify(SAMPLE_NODES));
+                saveNodes();
             } else {
                 try {
-                    assets = JSON.parse(raw);
-                    if (!Array.isArray(assets)) assets = [...SAMPLE_RECORDS];
+                    nodes = JSON.parse(raw);
+                    if (!Array.isArray(nodes)) nodes = JSON.parse(JSON.stringify(SAMPLE_NODES));
                 } catch {
-                    assets = [...SAMPLE_RECORDS];
+                    nodes = JSON.parse(JSON.stringify(SAMPLE_NODES));
                 }
             }
         }
 
-        function saveAssets() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
+        function saveNodes() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(nodes));
             updateStats();
+            populateStudioDropdown();
         }
 
         function generateUIN() {
-            const year = new Date().getFullYear();
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 4; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            const uin = `UIN-${year}-${code}`;
-            if (assets.some(a => a.uin === uin)) return generateUIN();
-            return uin;
-        }
-
-        function regenerateUIN() {
-            document.getElementById('field-uin').value = generateUIN();
-            showToast('Generated new unique UIN', 'info');
-        }
-
-        function updateProjectIdPreview() {
-            const branch = document.getElementById('field-branch').value;
-            const type = document.getElementById('field-type').value;
-            const serial = (document.getElementById('field-serial').value || '0000').toUpperCase().trim();
-            document.getElementById('project-id-preview').textContent = `${branch}-${type}-${serial}`;
-        }
-
-        // Badge styling helpers
-        function getLegalBadgeClass(legal) {
-            const map = {
-                'Unclassified': 'bg-slate-800 text-slate-300 border-slate-600/50',
-                'Internal': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-                'Restricted': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-                'Regulated': 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-                'Hazardous': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-                'Class A': 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-                'Class B': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-                'Class C': 'bg-teal-500/15 text-teal-300 border-teal-500/30'
-            };
-            return map[legal] || map['Unclassified'];
-        }
-
-        function getStatusBadgeClass(status) {
-            const map = {
-                'Active': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-                'In Transit': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-                'Stored': 'bg-slate-700/60 text-slate-300 border-slate-600/50',
-                'Decommissioned': 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-            };
-            return map[status] || map['Stored'];
-        }
-
-        function updateStats() {
-            document.getElementById('stat-total').textContent = assets.length;
-            document.getElementById('stat-active').textContent = assets.filter(a => a.status === 'Active').length;
-            document.getElementById('stat-restricted').textContent = assets.filter(a =>
-                ['Restricted', 'Regulated', 'Hazardous'].includes(a.legalClass)
-            ).length;
-            const branches = new Set(assets.map(a => a.branch).filter(Boolean));
-            document.getElementById('stat-branches').textContent = branches.size;
-        }
-
-        function resetFilters() {
-            document.getElementById('search-input').value = '';
-            document.getElementById('filter-branch').value = '';
-            document.getElementById('filter-legal').value = '';
-            document.getElementById('filter-status').value = '';
-            renderRegistry();
+            const nums = nodes
+                .map(n => parseInt((n.uin || '').split('-').pop(), 10))
+                .filter(n => !isNaN(n));
+            const next = (nums.length ? Math.max(...nums) : 0) + 1;
+            return `UIN-RDIA-${String(next).padStart(4, '0')}`;
         }
 
         function escapeHTML(str) {
             return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
-        function renderRegistry() {
+        // Tab Navigation
+        function switchTab(tabName) {
+            if (tabName !== 'scanner') stopCamera();
+
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const activePanel = document.getElementById(`tab-${tabName}`);
+            if (activePanel) activePanel.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.className = isActive
+                    ? 'tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-semibold font-mono border-b-2 border-cyan-400 text-cyan-400 whitespace-nowrap transition'
+                    : 'tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium font-mono border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition';
+            });
+
+            if (tabName === 'dashboard') renderKitsTree();
+            if (tabName === 'register' && !document.getElementById('edit-node-id').value) {
+                populateParentDropdowns();
+            }
+            if (tabName === 'lookup') performLookupLive();
+            if (tabName === 'studio') loadStudioNode();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-containers').textContent = nodes.filter(n => n.type === 'Container').length;
+            document.getElementById('stat-boxes').textContent = nodes.filter(n => n.type === 'Box').length;
+            document.getElementById('stat-items').textContent = nodes.filter(n => n.type === 'Item').length;
+            document.getElementById('stat-tags').textContent = nodes.filter(n => !!n.customBarcode).length;
+        }
+
+        // Hierarchy Helpers
+        function getHierarchyPath(node) {
+            if (!node) return '';
+            if (node.type === 'Container') return `C#${node.number}`;
+            if (node.type === 'Box') {
+                const c = nodes.find(n => n.id === node.parentId);
+                return c ? `C#${c.number} > B#${node.number}` : `B#${node.number}`;
+            }
+            const b = nodes.find(n => n.id === node.parentId);
+            const c = b ? nodes.find(n => n.id === b.parentId) : null;
+            if (c && b) return `C#${c.number} > B#${b.number} > I#${node.number}`;
+            if (b) return `B#${b.number} > I#${node.number}`;
+            return `I#${node.number}`;
+        }
+
+        function getBreadcrumbText(node) {
+            if (!node) return '';
+            if (node.type === 'Container') return `Container #${node.number}`;
+            if (node.type === 'Box') {
+                const c = nodes.find(n => n.id === node.parentId);
+                return c ? `Container #${c.number} → Box #${node.number}` : `Box #${node.number}`;
+            }
+            const b = nodes.find(n => n.id === node.parentId);
+            const c = b ? nodes.find(n => n.id === b.parentId) : null;
+            if (c && b) return `Container #${c.number} → Box #${b.number} → Item #${node.number}`;
+            if (b) return `Box #${b.number} → Item #${node.number}`;
+            return `Item #${node.number}`;
+        }
+
+        // ==========================================
+        // TAB 1: KITS & HIERARCHY TREE RENDERER
+        // ==========================================
+        function toggleExpand(id) {
+            if (expandedIds.has(id)) expandedIds.delete(id);
+            else expandedIds.add(id);
+            renderKitsTree();
+        }
+
+        function expandAllTree(expand) {
+            if (expand) {
+                nodes.forEach(n => { if (n.type !== 'Item') expandedIds.add(n.id); });
+            } else {
+                expandedIds.clear();
+            }
+            renderKitsTree();
+        }
+
+        function renderKitsTree() {
             updateStats();
-            const q = document.getElementById('search-input').value.trim().toLowerCase();
-            const branchF = document.getElementById('filter-branch').value;
-            const legalF = document.getElementById('filter-legal').value;
-            const statusF = document.getElementById('filter-status').value;
+            const q = (document.getElementById('tree-search').value || '').trim().toLowerCase();
+            const containerEl = document.getElementById('kits-tree-container');
 
-            const hasFilters = q || branchF || legalF || statusF;
-            document.getElementById('reset-filters-btn').classList.toggle('hidden', !hasFilters);
+            const containers = nodes.filter(n => n.type === 'Container').sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
 
-            const filtered = assets.filter(item => {
-                if (branchF && item.branch !== branchF) return false;
-                if (legalF && item.legalClass !== legalF) return false;
-                if (statusF && item.status !== statusF) return false;
-                if (q) {
-                    const haystack = [
-                        item.uin, item.barcode, item.name, item.projectName,
-                        item.projectId, item.owner, item.designation, item.contents
-                    ].join(' ').toLowerCase();
-                    if (!haystack.includes(q)) return false;
-                }
-                return true;
-            }).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+            const matchesQuery = (n) => {
+                if (!q) return true;
+                return [n.uin, n.number, n.name, n.barcode, n.projectId, n.project, n.owner].join(' ').toLowerCase().includes(q);
+            };
 
-            document.getElementById('showing-count').textContent = filtered.length;
-            const container = document.getElementById('registry-container');
+            let html = '';
 
-            if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-slate-900/60 border border-dashed border-slate-700 rounded-xl p-10 text-center">
-                        <p class="text-slate-400 text-sm font-mono">No matching asset records found.</p>
-                        <button onclick="openNewRecordForm()" class="mt-4 px-4 py-2 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 text-xs font-mono transition">
-                            + Register New Asset
-                        </button>
+            containers.forEach(c => {
+                const boxes = nodes.filter(n => n.type === 'Box' && n.parentId === c.id).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+                const allChildItemsCount = boxes.reduce((sum, b) => sum + nodes.filter(i => i.type === 'Item' && i.parentId === b.id).length, 0);
+
+                // Filter visibility
+                const cMatches = matchesQuery(c);
+                const matchingBoxes = boxes.filter(b => {
+                    const bItems = nodes.filter(i => i.type === 'Item' && i.parentId === b.id);
+                    return matchesQuery(b) || bItems.some(matchesQuery);
+                });
+                if (q && !cMatches && matchingBoxes.length === 0) return;
+
+                const isOpen = q ? true : expandedIds.has(c.id);
+
+                html += `
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                        <!-- Container Header -->
+                        <div class="px-4 sm:px-5 py-3.5 bg-slate-925 flex flex-wrap items-center justify-between gap-3">
+                            <button onclick="toggleExpand('${c.id}')" class="flex items-center gap-3 text-left flex-1 min-w-[200px]">
+                                <span class="text-slate-400 font-mono text-xs w-4">${isOpen ? '▼' : '▶'}</span>
+                                <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-sm">📦</span>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-cyan-400">Container #${escapeHTML(c.number)}</span>
+                                        <span class="text-sm font-bold text-slate-100">${escapeHTML(c.name)}</span>
+                                        <span class="font-mono text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">${escapeHTML(c.uin)}</span>
+                                    </div>
+                                    <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                                        ${boxes.length} Box(es) • ${allChildItemsCount} Total Item(s)
+                                        ${c.customBarcode ? ' • <span class="text-indigo-400">Custom Tag ✓</span>' : ''}
+                                    </div>
+                                </div>
+                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="openAddChildBox('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-mono transition">+ Box</button>
+                                <button onclick="openInStudio('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono transition">Label</button>
+                                <button onclick="openEditNode('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[11px] font-mono transition">Edit</button>
+                                <button onclick="deleteNode('${c.id}')" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-rose-400 text-[11px] font-mono transition">✕</button>
+                            </div>
+                        </div>
+
+                        <!-- Boxes inside Container -->
+                        ${isOpen ? `
+                        <div class="p-3 sm:p-4 space-y-3 border-t border-slate-800/80">
+                            ${(q ? matchingBoxes : boxes).length === 0 ? `<div class="text-xs font-mono text-slate-500 pl-6 py-2">No boxes inside this container yet.</div>` : ''}
+                            ${(q ? matchingBoxes : boxes).map(b => {
+                                const items = nodes.filter(i => i.type === 'Item' && i.parentId === b.id).sort((x, y) => x.number.localeCompare(y.number, undefined, { numeric: true }));
+                                const shownItems = q && !matchesQuery(b) ? items.filter(matchesQuery) : items;
+                                const bOpen = q ? true : expandedIds.has(b.id);
+                                return `
+                                    <div class="ml-2 sm:ml-6 bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden">
+                                        <div class="px-3.5 py-2.5 bg-slate-900/60 flex flex-wrap items-center justify-between gap-2">
+                                            <button onclick="toggleExpand('${b.id}')" class="flex items-center gap-2.5 text-left flex-1 min-w-[180px]">
+                                                <span class="text-slate-500 font-mono text-[10px] w-3">${bOpen ? '▼' : '▶'}</span>
+                                                <span class="text-amber-400 text-sm">🧰</span>
+                                                <div>
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="font-mono text-xs font-bold text-amber-400">Box #${escapeHTML(b.number)}</span>
+                                                        <span class="text-xs sm:text-sm font-semibold text-slate-100">${escapeHTML(b.name)}</span>
+                                                        <span class="font-mono text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">${escapeHTML(b.uin)}</span>
+                                                    </div>
+                                                    <div class="text-[10px] font-mono text-slate-500">${items.length} Item(s)</div>
+                                                </div>
+                                            </button>
+                                            <div class="flex items-center gap-1.5">
+                                                <button onclick="openAddChildItem('${c.id}', '${b.id}')" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono transition">+ Item</button>
+                                                <button onclick="openInStudio('${b.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono transition">Label</button>
+                                                <button onclick="openEditNode('${b.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[11px] font-mono transition">Edit</button>
+                                                <button onclick="deleteNode('${b.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-950/60 text-rose-400 text-[11px] font-mono transition">✕</button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Items inside Box -->
+                                        ${bOpen ? `
+                                        <div class="p-2.5 space-y-1.5 border-t border-slate-800/60">
+                                            ${shownItems.length === 0 ? `<div class="text-[11px] font-mono text-slate-500 pl-6 py-1.5">Empty box. Click + Item to add parts.</div>` : ''}
+                                            ${shownItems.map(item => `
+                                                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-900/50 hover:bg-slate-800/60 border border-slate-800/70 transition">
+                                                    <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+                                                        ${item.photo
+                                                            ? `<img src="${item.photo}" class="w-8 h-8 rounded object-cover border border-slate-700 shrink-0">`
+                                                            : `<div class="w-8 h-8 rounded bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xs shrink-0">🔧</div>`
+                                                        }
+                                                        <div>
+                                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                                <span class="font-mono text-xs font-bold text-emerald-400">#${escapeHTML(item.number)}</span>
+                                                                <span class="text-xs sm:text-sm font-medium text-slate-100">${escapeHTML(item.name)}</span>
+                                                                <span class="font-mono text-[10px] text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded">${escapeHTML(item.uin)}</span>
+                                                                ${item.projectId ? `<span class="font-mono text-[10px] text-slate-300 bg-slate-800 px-1.5 py-0.5 rounded">${escapeHTML(item.projectId)}</span>` : ''}
+                                                            </div>
+                                                            <div class="text-[10px] text-slate-400">${escapeHTML(item.project || 'No project')} • ${escapeHTML(item.owner || 'Unassigned')}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <button onclick="openInLookup('${item.uin}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-mono transition">Inspect</button>
+                                                        <button onclick="openInStudio('${item.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 text-[10px] font-mono transition">Tag</button>
+                                                        <button onclick="openEditNode('${item.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[10px] font-mono transition">Edit</button>
+                                                        <button onclick="deleteNode('${item.id}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-950/60 text-rose-400 text-[10px] font-mono transition">✕</button>
+                                                    </div>
+                                                </div>
+                                            `).join('')}
+                                        </div>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>` : ''}
                     </div>
                 `;
-                return;
+            });
+
+            if (!html) {
+                html = `<div class="bg-slate-900/60 border border-dashed border-slate-700 rounded-xl p-10 text-center text-sm font-mono text-slate-400">No matching Containers, Boxes, or Items found.</div>`;
             }
-
-            // Desktop Table + Mobile Card Responsive Output
-            let tableRows = filtered.map(item => `
-                <tr class="hover:bg-slate-800/40 transition border-b border-slate-800/80 last:border-b-0">
-                    <td class="px-4 py-3.5 whitespace-nowrap">
-                        <div class="font-mono text-xs font-bold text-cyan-400">${escapeHTML(item.uin)}</div>
-                        <div class="font-mono text-[11px] text-slate-500 mt-0.5">${escapeHTML(item.barcode)}</div>
-                    </td>
-                    <td class="px-4 py-3.5">
-                        <div class="text-sm font-semibold text-slate-100">${escapeHTML(item.name)}</div>
-                        <div class="text-xs text-slate-400">${escapeHTML(item.projectName)}</div>
-                    </td>
-                    <td class="px-4 py-3.5 whitespace-nowrap">
-                        <span class="font-mono text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded">${escapeHTML(item.projectId)}</span>
-                    </td>
-                    <td class="px-4 py-3.5 whitespace-nowrap">
-                        <div class="flex flex-col gap-1 items-start">
-                            <span class="text-[11px] font-medium px-2 py-0.5 rounded border ${getLegalBadgeClass(item.legalClass)}">${escapeHTML(item.legalClass)}</span>
-                            <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${getStatusBadgeClass(item.status)}">${escapeHTML(item.status)}</span>
-                        </div>
-                    </td>
-                    <td class="px-4 py-3.5">
-                        <div class="text-xs font-medium text-slate-200">${escapeHTML(item.owner)}</div>
-                        <div class="text-[11px] text-slate-400 truncate max-w-[200px]">${escapeHTML(item.designation)}</div>
-                    </td>
-                    <td class="px-4 py-3.5 whitespace-nowrap text-right">
-                        <div class="inline-flex items-center gap-1.5">
-                            <button onclick="openViewModal('${item.id}')" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition">View</button>
-                            <button onclick="openEditForm('${item.id}')" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-cyan-400 transition">Edit</button>
-                            <button onclick="deleteRecord('${item.id}')" class="px-2 py-1.5 rounded bg-slate-800 hover:bg-rose-950/60 text-xs text-rose-400 transition" title="Delete">✕</button>
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
-
-            let mobileCards = filtered.map(item => `
-                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="font-mono text-xs font-bold text-cyan-400">${escapeHTML(item.uin)}</div>
-                            <h3 class="text-sm font-semibold text-slate-100 mt-0.5">${escapeHTML(item.name)}</h3>
-                            <p class="text-xs text-slate-400">${escapeHTML(item.projectName)}</p>
-                        </div>
-                        <span class="font-mono text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded shrink-0">${escapeHTML(item.projectId)}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <span class="text-[11px] px-2 py-0.5 rounded border ${getLegalBadgeClass(item.legalClass)}">${escapeHTML(item.legalClass)}</span>
-                        <span class="text-[11px] font-mono px-2 py-0.5 rounded border ${getStatusBadgeClass(item.status)}">${escapeHTML(item.status)}</span>
-                    </div>
-                    <div class="text-xs text-slate-400 flex flex-col gap-0.5 pt-2 border-t border-slate-800/80">
-                        <div><span class="text-slate-500">Owner:</span> <span class="text-slate-200">${escapeHTML(item.owner)}</span></div>
-                        <div class="text-[11px]">${escapeHTML(item.designation)}</div>
-                        <div class="font-mono text-[11px] text-slate-500">BC: ${escapeHTML(item.barcode)}</div>
-                    </div>
-                    <div class="flex items-center justify-end gap-2 pt-2">
-                        <button onclick="openViewModal('${item.id}')" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition">View</button>
-                        <button onclick="openEditForm('${item.id}')" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-cyan-400 transition">Edit</button>
-                        <button onclick="deleteRecord('${item.id}')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-xs text-rose-400 transition">Delete</button>
-                    </div>
-                </div>
-            `).join('');
-
-            container.innerHTML = `
-                <!-- Desktop Table -->
-                <div class="hidden md:block bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-925 border-b border-slate-800 text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                                    <th class="px-4 py-3">UIN / Barcode</th>
-                                    <th class="px-4 py-3">Item &amp; Project</th>
-                                    <th class="px-4 py-3">Project ID</th>
-                                    <th class="px-4 py-3">Class / Status</th>
-                                    <th class="px-4 py-3">Owner &amp; Designation</th>
-                                    <th class="px-4 py-3 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>${tableRows}</tbody>
-                        </table>
-                    </div>
-                </div>
-                <!-- Mobile Cards -->
-                <div class="grid grid-cols-1 gap-3 md:hidden">${mobileCards}</div>
-            `;
+            containerEl.innerHTML = html;
         }
 
         // ==========================================
-        // FORM MODAL FUNCTIONS
+        // TAB 2: REGISTER / EDIT FORM LOGIC
         // ==========================================
-        function openNewRecordForm(prefillBarcode = '') {
-            document.getElementById('asset-form').reset();
-            document.getElementById('edit-record-id').value = '';
-            document.getElementById('form-modal-title').textContent = 'Register New Asset';
+        function setFormNodeType(type) {
+            document.getElementById('field-node-type').value = type;
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                const active = btn.dataset.typeBtn === type;
+                btn.className = active
+                    ? 'type-btn py-2.5 rounded-xl border border-cyan-400 bg-cyan-500/15 text-cyan-300 text-xs sm:text-sm font-mono font-semibold transition'
+                    : 'type-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200 text-xs sm:text-sm font-mono font-semibold transition';
+            });
+
+            const parentRow = document.getElementById('parent-select-row');
+            const boxWrap = document.getElementById('parent-box-wrapper');
+            const itemMeta = document.getElementById('item-meta-section');
+            const nameLabel = document.getElementById('field-name-label');
+
+            if (type === 'Container') {
+                parentRow.classList.add('hidden');
+                itemMeta.classList.add('hidden');
+                nameLabel.textContent = 'Container Name *';
+            } else if (type === 'Box') {
+                parentRow.classList.remove('hidden');
+                boxWrap.classList.add('hidden');
+                itemMeta.classList.add('hidden');
+                nameLabel.textContent = 'Box Name *';
+            } else {
+                parentRow.classList.remove('hidden');
+                boxWrap.classList.remove('hidden');
+                itemMeta.classList.remove('hidden');
+                nameLabel.textContent = 'Item Name *';
+            }
+            populateParentDropdowns();
+        }
+
+        function populateParentDropdowns(selectedContainer = '', selectedBox = '') {
+            const cSel = document.getElementById('field-parent-container');
+            const containers = nodes.filter(n => n.type === 'Container');
+            cSel.innerHTML = '<option value="">-- Unassigned --</option>' +
+                containers.map(c => `<option value="${c.id}">Container #${escapeHTML(c.number)} — ${escapeHTML(c.name)}</option>`).join('');
+            if (selectedContainer) cSel.value = selectedContainer;
+            populateBoxDropdown(selectedBox);
+        }
+
+        function populateBoxDropdown(selectedBox = '') {
+            const cId = document.getElementById('field-parent-container').value;
+            const bSel = document.getElementById('field-parent-box');
+            const boxes = nodes.filter(n => n.type === 'Box' && (!cId || n.parentId === cId));
+            bSel.innerHTML = '<option value="">-- Unassigned --</option>' +
+                boxes.map(b => `<option value="${b.id}">Box #${escapeHTML(b.number)} — ${escapeHTML(b.name)}</option>`).join('');
+            if (selectedBox) bSel.value = selectedBox;
+        }
+
+        function updatePidPreview() {
+            const b = document.getElementById('field-branch').value;
+            const t = document.getElementById('field-ptype').value;
+            const s = (document.getElementById('field-serial').value || '001').trim();
+            document.getElementById('pid-preview').textContent = `${b}-${t}-${s}`;
+        }
+
+        function resetRegisterForm() {
+            document.getElementById('node-form').reset();
+            document.getElementById('edit-node-id').value = '';
+            document.getElementById('form-heading').textContent = 'Register New Node';
             document.getElementById('field-uin').value = generateUIN();
-            document.getElementById('field-barcode').value = prefillBarcode;
-            document.getElementById('field-serial').value = String(assets.length + 1).padStart(4, '0');
-            updateProjectIdPreview();
-
-            const modal = document.getElementById('form-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            clearPhoto();
+            setFormNodeType('Item');
+            updatePidPreview();
         }
 
-        function openEditForm(id) {
-            closeViewModal();
-            const item = assets.find(a => a.id === id);
-            if (!item) return;
-
-            document.getElementById('edit-record-id').value = item.id;
-            document.getElementById('form-modal-title').textContent = 'Edit Asset Record';
-            document.getElementById('field-uin').value = item.uin;
-            document.getElementById('field-barcode').value = item.barcode;
-            document.getElementById('field-name').value = item.name;
-            document.getElementById('field-project-name').value = item.projectName;
-            document.getElementById('field-branch').value = item.branch;
-            document.getElementById('field-type').value = item.type;
-            document.getElementById('field-serial').value = item.serial;
-            document.getElementById('field-legal').value = item.legalClass;
-            document.getElementById('field-status').value = item.status;
-            document.getElementById('field-owner').value = item.owner;
-            document.getElementById('field-designation').value = item.designation;
-            document.getElementById('field-contents').value = item.contents || '';
-            document.getElementById('field-notes').value = item.notes || '';
-            updateProjectIdPreview();
-
-            const modal = document.getElementById('form-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+        function openRegisterPreset(type) {
+            resetRegisterForm();
+            setFormNodeType(type);
+            switchTab('register');
         }
 
-        function closeFormModal() {
-            const modal = document.getElementById('form-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        function openAddChildBox(containerId) {
+            resetRegisterForm();
+            setFormNodeType('Box');
+            populateParentDropdowns(containerId);
+            switchTab('register');
         }
 
-        function saveAssetRecord(e) {
+        function openAddChildItem(containerId, boxId) {
+            resetRegisterForm();
+            setFormNodeType('Item');
+            populateParentDropdowns(containerId, boxId);
+            switchTab('register');
+        }
+
+        function openEditNode(id) {
+            const n = nodes.find(x => x.id === id);
+            if (!n) return;
+            document.getElementById('edit-node-id').value = n.id;
+            document.getElementById('form-heading').textContent = `Edit ${n.type} (${n.uin})`;
+            setFormNodeType(n.type);
+
+            document.getElementById('field-uin').value = n.uin;
+            document.getElementById('field-number').value = n.number;
+            document.getElementById('field-name').value = n.name;
+            document.getElementById('field-barcode').value = n.barcode || '';
+            document.getElementById('field-notes').value = n.notes || '';
+
+            if (n.type === 'Box') {
+                populateParentDropdowns(n.parentId || '');
+            } else if (n.type === 'Item') {
+                const parentBox = nodes.find(x => x.id === n.parentId);
+                populateParentDropdowns(parentBox ? parentBox.parentId : '', n.parentId || '');
+                document.getElementById('field-project').value = n.project || '';
+                document.getElementById('field-legal').value = n.legalClass || 'Unclassified';
+                document.getElementById('field-branch').value = n.branch || 'R';
+                document.getElementById('field-ptype').value = n.ptype || 'Project';
+                document.getElementById('field-serial').value = n.serial || '001';
+                document.getElementById('field-owner').value = n.owner || '';
+                document.getElementById('field-designation').value = n.designation || '';
+                updatePidPreview();
+
+                if (n.photo) {
+                    document.getElementById('field-photo').value = n.photo;
+                    document.getElementById('photo-preview-box').innerHTML = `<img src="${n.photo}" class="w-full h-full object-cover">`;
+                } else {
+                    clearPhoto();
+                }
+            }
+            switchTab('register');
+        }
+
+        function handlePhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 420;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                        else { w = Math.round(w * maxDim / h); h = maxDim; }
+                    }
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const base64 = c.toDataURL('image/jpeg', 0.78);
+                    document.getElementById('field-photo').value = base64;
+                    document.getElementById('photo-preview-box').innerHTML = `<img src="${base64}" class="w-full h-full object-cover">`;
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPhoto() {
+            document.getElementById('field-photo').value = '';
+            document.getElementById('photo-preview-box').innerHTML = `<span class="text-[10px] font-mono text-slate-500 text-center px-2">No Photo</span>`;
+        }
+
+        function saveNodeRecord(e) {
             e.preventDefault();
-            const editId = document.getElementById('edit-record-id').value;
+            const editId = document.getElementById('edit-node-id').value;
+            const type = document.getElementById('field-node-type').value;
+            const existing = editId ? nodes.find(x => x.id === editId) : null;
+
+            const uin = document.getElementById('field-uin').value.trim();
+            const parentId = type === 'Box'
+                ? document.getElementById('field-parent-container').value || null
+                : (type === 'Item' ? document.getElementById('field-parent-box').value || null : null);
+
             const branch = document.getElementById('field-branch').value;
-            const type = document.getElementById('field-type').value;
-            const serial = document.getElementById('field-serial').value.trim().toUpperCase();
+            const ptype = document.getElementById('field-ptype').value;
+            const serial = document.getElementById('field-serial').value.trim();
 
             const record = {
-                id: editId || ('rec-' + Date.now()),
-                uin: document.getElementById('field-uin').value.trim(),
-                barcode: document.getElementById('field-barcode').value.trim(),
-                name: document.getElementById('field-name').value.trim(),
-                projectName: document.getElementById('field-project-name').value.trim(),
-                branch,
+                id: editId || `${type[0].toLowerCase()}-${Date.now()}`,
                 type,
-                serial,
-                projectId: `${branch}-${type}-${serial}`,
-                legalClass: document.getElementById('field-legal').value,
-                status: document.getElementById('field-status').value,
-                owner: document.getElementById('field-owner').value.trim(),
-                designation: document.getElementById('field-designation').value.trim(),
-                contents: document.getElementById('field-contents').value.trim(),
+                uin,
+                number: document.getElementById('field-number').value.trim(),
+                name: document.getElementById('field-name').value.trim(),
+                parentId,
+                barcode: document.getElementById('field-barcode').value.trim() || uin,
+                project: type === 'Item' ? document.getElementById('field-project').value.trim() : '',
+                legalClass: type === 'Item' ? document.getElementById('field-legal').value : 'Internal',
+                branch, ptype, serial,
+                projectId: type === 'Item' ? `${branch}-${ptype}-${serial}` : '',
+                owner: type === 'Item' ? document.getElementById('field-owner').value.trim() : '',
+                designation: type === 'Item' ? document.getElementById('field-designation').value.trim() : '',
+                photo: type === 'Item' ? document.getElementById('field-photo').value : '',
                 notes: document.getElementById('field-notes').value.trim(),
-                updatedAt: new Date().toISOString()
+                customBarcode: existing ? existing.customBarcode : ''
             };
 
             if (editId) {
-                const idx = assets.findIndex(a => a.id === editId);
-                if (idx !== -1) assets[idx] = record;
-                showToast(`Updated ${record.uin}`, 'success');
+                const idx = nodes.findIndex(x => x.id === editId);
+                if (idx !== -1) nodes[idx] = record;
+                showToast(`Updated ${record.type} ${record.uin}`, 'success');
             } else {
-                assets.unshift(record);
-                showToast(`Registered ${record.uin}`, 'success');
+                nodes.push(record);
+                if (parentId) expandedIds.add(parentId);
+                showToast(`Registered ${record.type} ${record.uin}`, 'success');
             }
 
-            saveAssets();
-            renderRegistry();
-            closeFormModal();
+            saveNodes();
+            resetRegisterForm();
+            switchTab('dashboard');
         }
 
-        function deleteRecord(id) {
-            const item = assets.find(a => a.id === id);
-            if (!item) return;
-            assets = assets.filter(a => a.id !== id);
-            saveAssets();
-            renderRegistry();
-            closeViewModal();
-            showToast(`Deleted ${item.uin}`, 'error');
-        }
-
-        // ==========================================
-        // VIEW MODAL
-        // ==========================================
-        function openViewModal(id) {
-            const item = assets.find(a => a.id === id);
-            if (!item) return;
-
-            document.getElementById('view-uin-badge').textContent = item.uin;
-            document.getElementById('view-edit-btn').onclick = () => openEditForm(item.id);
-            document.getElementById('view-delete-btn').onclick = () => deleteRecord(item.id);
-
-            const formattedDate = new Date(item.updatedAt).toLocaleString();
-
-            document.getElementById('view-modal-body').innerHTML = `
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-100">${escapeHTML(item.name)}</h3>
-                        <p class="text-sm text-slate-400">${escapeHTML(item.projectName)}</p>
-                    </div>
-                    <span class="font-mono text-sm font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-lg">${escapeHTML(item.projectId)}</span>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <span class="text-xs font-medium px-2.5 py-1 rounded border ${getLegalBadgeClass(item.legalClass)}">${escapeHTML(item.legalClass)}</span>
-                    <span class="text-xs font-mono px-2.5 py-1 rounded border ${getStatusBadgeClass(item.status)}">${escapeHTML(item.status)}</span>
-                    <span class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300">BC: ${escapeHTML(item.barcode)}</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
-                    <div>
-                        <div class="font-mono uppercase text-[10px] text-slate-500">Owner</div>
-                        <div class="text-slate-100 font-semibold mt-0.5">${escapeHTML(item.owner)}</div>
-                    </div>
-                    <div>
-                        <div class="font-mono uppercase text-[10px] text-slate-500">Owner Designation</div>
-                        <div class="text-slate-200 mt-0.5">${escapeHTML(item.designation)}</div>
-                    </div>
-                </div>
-
-                <div class="space-y-1.5">
-                    <div class="font-mono uppercase text-[11px] text-slate-400">Contents / Manifest</div>
-                    <pre class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-slate-200 whitespace-pre-wrap leading-relaxed">${escapeHTML(item.contents || 'No contents listed.')}</pre>
-                </div>
-
-                ${item.notes ? `
-                <div class="space-y-1">
-                    <div class="font-mono uppercase text-[11px] text-slate-400">Operational Notes</div>
-                    <p class="text-xs text-slate-300 bg-slate-950/60 border border-slate-800/80 rounded-lg p-3">${escapeHTML(item.notes)}</p>
-                </div>` : ''}
-
-                <div class="text-[11px] font-mono text-slate-500 pt-2 border-t border-slate-800">
-                    Last updated: ${escapeHTML(formattedDate)}
-                </div>
-            `;
-
-            const modal = document.getElementById('view-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeViewModal() {
-            const modal = document.getElementById('view-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        function deleteNode(id) {
+            const target = nodes.find(x => x.id === id);
+            if (!target) return;
+            // Cascade delete children
+            if (target.type === 'Container') {
+                const boxIds = nodes.filter(b => b.type === 'Box' && b.parentId === id).map(b => b.id);
+                nodes = nodes.filter(n => n.id !== id && !boxIds.includes(n.id) && !boxIds.includes(n.parentId));
+            } else if (target.type === 'Box') {
+                nodes = nodes.filter(n => n.id !== id && n.parentId !== id);
+            } else {
+                nodes = nodes.filter(n => n.id !== id);
+            }
+            saveNodes();
+            renderKitsTree();
+            showToast(`Deleted ${target.type} ${target.uin}`, 'info');
         }
 
         // ==========================================
-        // LIVE CAMERA BARCODE / QR SCANNER
+        // TAB 3: LIVE CAMERA SCANNER & BEEP FEEDBACK
         // ==========================================
-        async function openScannerModal() {
-            const modal = document.getElementById('scanner-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            hideScannerStatus();
-
-            const select = document.getElementById('camera-select');
-            select.innerHTML = '<option value="">Detecting cameras...</option>';
+        async function startCamera() {
+            const statusEl = document.getElementById('scanner-status');
+            statusEl.classList.add('hidden');
 
             if (typeof Html5Qrcode === 'undefined') {
-                select.innerHTML = '<option value="">Scanner library unavailable</option>';
-                showScannerStatus('html5-qrcode failed to load. Please use Manual Entry below.');
+                statusEl.textContent = 'Camera library failed to load. Use Manual Entry / Simulate Scan below.';
+                statusEl.classList.remove('hidden');
                 return;
             }
 
             try {
-                const devices = await Html5Qrcode.getCameras();
-                if (devices && devices.length > 0) {
-                    select.innerHTML = devices.map((d, i) =>
-                        `<option value="${d.id}">${escapeHTML(d.label || 'Camera ' + (i + 1))}</option>`
-                    ).join('');
-                    // Prefer back camera if available
-                    const backCam = devices.find(d => /back|rear|environment/i.test(d.label));
-                    if (backCam) select.value = backCam.id;
-                } else {
-                    select.innerHTML = '<option value="">No camera detected</option>';
-                    showScannerStatus('No camera detected on this device. Use Manual Entry / Simulate Scan below.');
+                if (!html5QrcodeInstance) {
+                    html5QrcodeInstance = new Html5Qrcode('reader');
                 }
-            } catch (err) {
-                select.innerHTML = '<option value="">Camera permission denied</option>';
-                showScannerStatus('Camera access denied or unavailable. Use Manual Entry / Simulate Scan below.');
-            }
-        }
+                const cameras = await Html5Qrcode.getCameras();
+                if (!cameras || cameras.length === 0) {
+                    throw new Error('No camera devices found.');
+                }
 
-        async function startCamera() {
-            const cameraId = document.getElementById('camera-select').value;
-            if (!cameraId) {
-                showScannerStatus('No camera selected. Try Manual Entry below.');
-                return;
-            }
+                const camSelect = document.getElementById('camera-select');
+                const currentSelection = camSelect.value;
+                camSelect.innerHTML = cameras.map(c =>
+                    `<option value="${escapeHTML(c.id)}">${escapeHTML(c.label || c.id)}</option>`
+                ).join('');
 
-            hideScannerStatus();
-            if (!html5QrcodeInstance) {
-                html5QrcodeInstance = new Html5Qrcode("reader");
-            }
+                const rearCam = cameras.find(c => /back|rear|environment/i.test(c.label || ''));
+                const deviceId = currentSelection || (rearCam ? rearCam.id : cameras[0].id);
+                camSelect.value = deviceId;
 
-            try {
                 document.getElementById('scanner-placeholder').classList.add('hidden');
                 document.getElementById('btn-start-cam').classList.add('hidden');
                 document.getElementById('btn-stop-cam').classList.remove('hidden');
 
                 await html5QrcodeInstance.start(
-                    cameraId,
+                    deviceId,
                     { fps: 10, qrbox: { width: 240, height: 160 } },
                     (decodedText) => {
-                        onScanSuccess(decodedText);
+                        if (!isScanning) return;
+                        isScanning = false;
+                        resolveScannedCode(decodedText);
                     },
-                    () => {} // ignore frame errors
+                    () => {}
                 );
                 isScanning = true;
             } catch (err) {
+                isScanning = false;
                 document.getElementById('scanner-placeholder').classList.remove('hidden');
                 document.getElementById('btn-start-cam').classList.remove('hidden');
                 document.getElementById('btn-stop-cam').classList.add('hidden');
-                showScannerStatus('Failed to start camera: ' + err);
+                statusEl.textContent = `Camera error: ${err && err.message ? err.message : 'Permission denied or unavailable.'}`;
+                statusEl.classList.remove('hidden');
             }
         }
 
         async function stopCamera() {
-            if (html5QrcodeInstance && isScanning) {
-                try {
+            isScanning = false;
+            try {
+                if (html5QrcodeInstance && html5QrcodeInstance.isScanning) {
                     await html5QrcodeInstance.stop();
-                } catch {}
-                isScanning = false;
-            }
+                }
+            } catch {}
             document.getElementById('scanner-placeholder').classList.remove('hidden');
             document.getElementById('btn-start-cam').classList.remove('hidden');
             document.getElementById('btn-stop-cam').classList.add('hidden');
         }
 
-        async function closeScannerModal() {
-            await stopCamera();
-            const modal = document.getElementById('scanner-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function showScannerStatus(msg) {
-            const el = document.getElementById('scanner-status');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-        }
-
-        function hideScannerStatus() {
-            document.getElementById('scanner-status').classList.add('hidden');
-        }
-
         function handleManualScan(e) {
             e.preventDefault();
-            const code = document.getElementById('manual-barcode-input').value.trim();
+            const input = document.getElementById('manual-scan-input');
+            const code = (input.value || '').trim();
             if (!code) return;
-            document.getElementById('manual-barcode-input').value = '';
-            onScanSuccess(code);
+            resolveScannedCode(code);
         }
 
-        function simulateCode(code) {
-            onScanSuccess(code);
+        function toggleScanBeep() {
+            scanBeepEnabled = !scanBeepEnabled;
+            localStorage.setItem('rdia_scan_beep', String(scanBeepEnabled));
+            syncBeepToggleUI();
+            if (scanBeepEnabled) playScanBeep('success');
         }
 
-        async function onScanSuccess(decodedText) {
-            const cleanCode = decodedText.trim();
-            await closeScannerModal();
-
-            // Check if barcode already exists in localStorage
-            const existing = assets.find(a => a.barcode.toLowerCase() === cleanCode.toLowerCase());
-            if (existing) {
-                showToast(`Existing asset found: ${existing.uin}`, 'info');
-                openViewModal(existing.id);
+        function syncBeepToggleUI() {
+            const icon = document.getElementById('beep-icon');
+            const label = document.getElementById('beep-label');
+            const btn = document.getElementById('btn-mute-beep');
+            if (!icon || !label || !btn) return;
+            if (scanBeepEnabled) {
+                icon.textContent = '🔊';
+                label.textContent = 'BEEP ON';
+                btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-[11px] font-mono text-cyan-300 transition';
             } else {
-                showToast(`New code scanned. UIN generated.`, 'success');
-                openNewRecordForm(cleanCode);
+                icon.textContent = '🔇';
+                label.textContent = 'MUTED';
+                btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-400 transition';
             }
+        }
+
+        function playScanBeep(tone = 'success') {
+            if (!scanBeepEnabled) return;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                if (!audioCtx) audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(tone === 'success' ? 1760 : 980, now);
+                if (tone === 'success') {
+                    osc.frequency.exponentialRampToValueAtTime(2240, now + 0.045);
+                }
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            } catch {}
+        }
+
+        function triggerScanFlash() {
+            const overlay = document.getElementById('scan-flash-overlay');
+            if (!overlay) return;
+            overlay.classList.remove('scan-flash-active');
+            void overlay.offsetWidth;
+            overlay.classList.add('scan-flash-active');
+        }
+
+        async function resolveScannedCode(code) {
+            playScanBeep('success');
+            triggerScanFlash();
+            await stopCamera();
+            const q = code.trim().toLowerCase();
+            const found = nodes.find(n =>
+                n.uin.toLowerCase() === q ||
+                (n.barcode && n.barcode.toLowerCase() === q) ||
+                getHierarchyPath(n).toLowerCase() === q
+            );
+            if (!found) {
+                showToast(`No record for "${code}". Opening registration.`, 'info');
+                resetRegisterForm();
+                document.getElementById('field-barcode').value = code;
+                switchTab('register');
+                return;
+            }
+            showToast(`Matched ${found.type}: ${found.uin}`, 'success');
+            if (found.type === 'Container' || found.type === 'Box') {
+                expandedIds.add(found.id);
+                document.getElementById('tree-search').value = found.uin;
+                switchTab('dashboard');
+            } else {
+                openInLookup(found.uin);
+            }
+        }
+
+        // ==========================================
+        // TAB 4: UIN & PHOTO LOOKUP
+        // ==========================================
+        function openInLookup(uin) {
+            document.getElementById('lookup-input').value = uin;
+            switchTab('lookup');
+            performLookupLive();
+        }
+
+        function setLookup(val) {
+            document.getElementById('lookup-input').value = val;
+            performLookupLive();
+        }
+
+        function performLookup(e) {
+            e.preventDefault();
+            performLookupLive();
+        }
+
+        function performLookupLive() {
+            const q = (document.getElementById('lookup-input').value || '').trim().toLowerCase();
+            const out = document.getElementById('lookup-results');
+            if (!q) {
+                out.innerHTML = `<div class="bg-slate-900/60 border border-dashed border-slate-700 rounded-2xl p-8 text-center text-xs font-mono text-slate-400">Type or scan a UIN, Container #, Box #, or Item #/Name to display its photo and hierarchy details.</div>`;
+                return;
+            }
+
+            const matches = nodes.filter(n =>
+                [n.uin, n.number, n.name, n.barcode, n.projectId, n.project, getHierarchyPath(n)].join(' ').toLowerCase().includes(q)
+            );
+
+            if (matches.length === 0) {
+                out.innerHTML = `<div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-xs font-mono text-slate-400">No assets matched "${escapeHTML(q)}".</div>`;
+                return;
+            }
+
+            out.innerHTML = matches.map(n => `
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row gap-5 shadow-xl">
+                    <!-- Photo / Icon -->
+                    <div class="w-full md:w-44 h-44 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                        ${n.photo
+                            ? `<img src="${n.photo}" class="w-full h-full object-cover">`
+                            : `<span class="text-5xl">${n.type === 'Container' ? '📦' : (n.type === 'Box' ? '🧰' : '🔧')}</span>`
+                        }
+                    </div>
+                    <!-- Details -->
+                    <div class="flex-1 space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] font-mono text-cyan-400 uppercase tracking-wider">${escapeHTML(getBreadcrumbText(n))}</div>
+                                <h3 class="text-lg font-bold text-slate-100 mt-0.5">${escapeHTML(n.name)}</h3>
+                            </div>
+                            <span class="font-mono text-xs font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2.5 py-1 rounded-lg">${escapeHTML(n.uin)}</span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 text-[11px] font-mono">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">Type: ${escapeHTML(n.type)}</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">#${escapeHTML(n.number)}</span>
+                            ${n.projectId ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">${escapeHTML(n.projectId)}</span>` : ''}
+                            <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">${escapeHTML(n.legalClass || 'Internal')}</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                            <div><span class="text-slate-500">Project:</span> <span class="text-slate-200">${escapeHTML(n.project || '—')}</span></div>
+                            <div><span class="text-slate-500">Owner:</span> <span class="text-slate-200">${escapeHTML(n.owner || '—')}</span></div>
+                            <div class="sm:col-span-2"><span class="text-slate-500">Designation:</span> <span class="text-slate-300">${escapeHTML(n.designation || '—')}</span></div>
+                        </div>
+
+                        ${n.notes ? `<p class="text-xs text-slate-300 bg-slate-950/50 border border-slate-800/80 rounded-lg p-3">${escapeHTML(n.notes)}</p>` : ''}
+
+                        ${n.customBarcode ? `
+                        <div class="pt-2">
+                            <div class="text-[10px] font-mono uppercase text-indigo-400 mb-1">Custom Drawn Barcode Tag</div>
+                            <img src="${n.customBarcode}" class="max-h-16 bg-white rounded border border-slate-700 p-1">
+                        </div>` : ''}
+
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="openInStudio('${n.id}')" class="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs font-mono transition">Open Barcode Label</button>
+                            <button onclick="openEditNode('${n.id}')" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-mono transition">Edit</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ==========================================
+        // TAB 5: BARCODE STUDIO & DRAW PAD
+        // ==========================================
+        function populateStudioDropdown() {
+            const sel = document.getElementById('studio-node-select');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = nodes.map(n =>
+                `<option value="${n.id}">${escapeHTML(getHierarchyPath(n))} — ${escapeHTML(n.name)} (${escapeHTML(n.uin)})</option>`
+            ).join('');
+            if (prev && nodes.some(n => n.id === prev)) sel.value = prev;
+        }
+
+        function openInStudio(id) {
+            populateStudioDropdown();
+            document.getElementById('studio-node-select').value = id;
+            switchTab('studio');
+        }
+
+        function loadStudioNode() {
+            const id = document.getElementById('studio-node-select').value;
+            const n = nodes.find(x => x.id === id);
+            if (!n) return;
+
+            document.getElementById('label-hierarchy').textContent = getHierarchyPath(n);
+            document.getElementById('label-uin').textContent = n.uin;
+            document.getElementById('label-name').textContent = n.name;
+
+            // 1D Barcode
+            try {
+                JsBarcode('#label-barcode-svg', n.uin, {
+                    format: 'CODE128',
+                    width: 1.6,
+                    height: 44,
+                    displayValue: true,
+                    fontSize: 11,
+                    margin: 4
+                });
+            } catch {}
+
+            // 2D QR Code
+            const qrBox = document.getElementById('label-qr-box');
+            qrBox.innerHTML = '';
+            try {
+                new QRCode(qrBox, { text: n.uin, width: 72, height: 72 });
+            } catch {}
+
+            // Custom drawn tag
+            const wrap = document.getElementById('label-custom-tag-wrap');
+            const img = document.getElementById('label-custom-tag-img');
+            const status = document.getElementById('studio-saved-status');
+            if (n.customBarcode) {
+                img.src = n.customBarcode;
+                wrap.classList.remove('hidden');
+                status.textContent = 'Custom tag attached ✓';
+                status.className = 'text-emerald-400';
+            } else {
+                wrap.classList.add('hidden');
+                status.textContent = 'None attached';
+                status.className = 'text-slate-500';
+            }
+        }
+
+        function printStudioLabel() {
+            window.print();
+        }
+
+        // Canvas Draw Pad Logic
+        function initDrawCanvas() {
+            const canvas = document.getElementById('draw-canvas');
+            canvasCtx = canvas.getContext('2d');
+            setDrawMode('stripe');
+            clearCanvas();
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (canvas.width / rect.width),
+                    y: (clientY - rect.top) * (canvas.height / rect.height)
+                };
+            };
+
+            const startDraw = (e) => {
+                e.preventDefault();
+                drawHistory.push(canvas.toDataURL());
+                if (drawHistory.length > 20) drawHistory.shift();
+                isDrawing = true;
+                const { x, y } = getPos(e);
+                canvasCtx.strokeStyle = document.getElementById('brush-color').value;
+                canvasCtx.fillStyle = document.getElementById('brush-color').value;
+                canvasCtx.lineWidth = document.getElementById('brush-width').value;
+                canvasCtx.lineCap = 'round';
+
+                if (drawMode === 'stripe') {
+                    canvasCtx.fillRect(x - canvasCtx.lineWidth / 2, 16, canvasCtx.lineWidth, canvas.height - 32);
+                } else {
+                    canvasCtx.beginPath();
+                    canvasCtx.moveTo(x, y);
+                }
+            };
+
+            const moveDraw = (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const { x, y } = getPos(e);
+                if (drawMode === 'stripe') {
+                    canvasCtx.fillRect(x - canvasCtx.lineWidth / 2, 16, canvasCtx.lineWidth, canvas.height - 32);
+                } else {
+                    canvasCtx.lineTo(x, y);
+                    canvasCtx.stroke();
+                }
+            };
+
+            const endDraw = () => { isDrawing = false; };
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', moveDraw, { passive: false });
+            window.addEventListener('touchend', endDraw);
+        }
+
+        function setDrawMode(mode) {
+            drawMode = mode;
+            const sBtn = document.getElementById('mode-stripe-btn');
+            const fBtn = document.getElementById('mode-free-btn');
+            sBtn.className = mode === 'stripe'
+                ? 'px-2.5 py-1 rounded text-[11px] font-mono border border-cyan-400 bg-cyan-500/15 text-cyan-300'
+                : 'px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-950 text-slate-400';
+            fBtn.className = mode === 'free'
+                ? 'px-2.5 py-1 rounded text-[11px] font-mono border border-cyan-400 bg-cyan-500/15 text-cyan-300'
+                : 'px-2.5 py-1 rounded text-[11px] font-mono border border-slate-700 bg-slate-950 text-slate-400';
+        }
+
+        function clearCanvas() {
+            const canvas = document.getElementById('draw-canvas');
+            canvasCtx.fillStyle = '#ffffff';
+            canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function undoCanvas() {
+            if (drawHistory.length === 0) return;
+            const prev = new Image();
+            prev.onload = () => {
+                clearCanvas();
+                canvasCtx.drawImage(prev, 0, 0);
+            };
+            prev.src = drawHistory.pop();
+        }
+
+        function saveCustomBarcode() {
+            const id = document.getElementById('studio-node-select').value;
+            const n = nodes.find(x => x.id === id);
+            if (!n) return;
+            n.customBarcode = document.getElementById('draw-canvas').toDataURL('image/png');
+            saveNodes();
+            loadStudioNode();
+            renderKitsTree();
+            showToast(`Saved custom tag to ${n.uin}`, 'success');
         }
 
         // ==========================================
         // EXPORT / IMPORT / RESET
         // ==========================================
         function exportJSON() {
-            const blob = new Blob([JSON.stringify(assets, null, 2)], { type: 'application/json' });
-            downloadBlob(blob, `rdia-registry-${new Date().toISOString().slice(0, 10)}.json`);
+            const blob = new Blob([JSON.stringify(nodes, null, 2)], { type: 'application/json' });
+            downloadBlob(blob, `rdia-kits-${new Date().toISOString().slice(0, 10)}.json`);
             showToast('Exported JSON backup', 'success');
         }
 
         function exportCSV() {
-            const headers = ['UIN', 'Barcode', 'Item Name', 'Project Name', 'Project ID', 'Branch', 'Type', 'Serial', 'Legal Class', 'Status', 'Owner', 'Owner Designation', 'Contents', 'Notes', 'Updated At'];
-            const rows = assets.map(a => [
-                a.uin, a.barcode, a.name, a.projectName, a.projectId, a.branch, a.type, a.serial,
-                a.legalClass, a.status, a.owner, a.designation, a.contents, a.notes, a.updatedAt
-            ].map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','));
-            const csv = [headers.join(','), ...rows].join('\n');
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            downloadBlob(blob, `rdia-registry-${new Date().toISOString().slice(0, 10)}.csv`);
+            const headers = ['Type', 'UIN', 'Hierarchy', 'Number', 'Name', 'Project', 'Project ID', 'Legal Class', 'Owner', 'Designation', 'Notes'];
+            const rows = nodes.map(n => [
+                n.type, n.uin, getHierarchyPath(n), n.number, n.name, n.project, n.projectId, n.legalClass, n.owner, n.designation, n.notes
+            ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            downloadBlob(blob, `rdia-kits-${new Date().toISOString().slice(0, 10)}.csv`);
             showToast('Exported CSV spreadsheet', 'success');
         }
 
         function downloadBlob(blob, filename) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click();
+            document.body.removeChild(a); URL.revokeObjectURL(url);
         }
 
-        function importJSON(event) {
-            const file = event.target.files[0];
+        function importJSON(e) {
+            const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = (ev) => {
                 try {
-                    const imported = JSON.parse(e.target.result);
-                    if (!Array.isArray(imported)) throw new Error('Invalid format');
-                    assets = imported;
-                    saveAssets();
-                    renderRegistry();
-                    showToast(`Imported ${assets.length} records`, 'success');
+                    const data = JSON.parse(ev.target.result);
+                    if (!Array.isArray(data)) throw new Error();
+                    nodes = data;
+                    saveNodes();
+                    renderKitsTree();
+                    showToast(`Imported ${nodes.length} nodes`, 'success');
                 } catch {
-                    showToast('Failed to import JSON file', 'error');
+                    showToast('Invalid JSON file', 'error');
                 }
             };
             reader.readAsText(file);
-            event.target.value = '';
+            e.target.value = '';
         }
 
-        function confirmClearOrReset() {
-            assets = [...SAMPLE_RECORDS];
-            saveAssets();
-            renderRegistry();
-            showToast('Restored default sample records', 'info');
+        function resetSamples() {
+            nodes = JSON.parse(JSON.stringify(SAMPLE_NODES));
+            expandedIds = new Set(['c-01', 'b-01', 'b-02']);
+            saveNodes();
+            renderKitsTree();
+            showToast('Restored sample Container/Box/Item kit', 'info');
         }
 
-        // ==========================================
-        // TOAST NOTIFICATIONS
-        // ==========================================
-        function showToast(message, type = 'info') {
+        function showToast(msg, type = 'info') {
             const container = document.getElementById('toast-container');
             const colors = {
                 success: 'border-emerald-500/40 bg-slate-900 text-emerald-300',
@@ -1154,14 +1654,13 @@
                 info: 'border-cyan-500/40 bg-slate-900 text-cyan-300'
             };
             const el = document.createElement('div');
-            el.className = `pointer-events-auto font-mono text-xs px-4 py-2.5 rounded-lg border shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
-            el.textContent = message;
+            el.className = `pointer-events-auto font-mono text-xs px-4 py-2.5 rounded-lg border shadow-xl transition-all duration-300 ${colors[type]}`;
+            el.textContent = msg;
             container.appendChild(el);
             setTimeout(() => {
                 el.style.opacity = '0';
-                el.style.transform = 'translateY(6px)';
                 setTimeout(() => el.remove(), 300);
-            }, 3000);
+            }, 2800);
         }
     </script>
 </body>
